@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { gsap } from "gsap";
 import { VAULT_IMAGES } from "@/src/data/arcFlowVaultImages";
 import { computeArcActiveIndex, computeArcMetrics, wrapArcAngle } from "@/src/utils/portfolioMath";
+import { preloadMediaImages, useIsTabHidden } from "@/src/utils/useViewportActive";
 
 const DEFAULT_META = [
   { alt: "Editorial portrait", title: "Editorial Portrait", description: "Soft-focus studio portrait with a quiet, print-like color grade." },
@@ -121,6 +122,8 @@ export default function ArcFlowCarousel({
   const innerRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   const reduceMotion = usePrefersReducedMotion();
+  const tabHidden = useIsTabHidden();
+  const effectivePaused = paused || tabHidden;
 
   // How many card slots the wheel needs so the wrap point stays off screen.
   const [slotCount, setSlotCount] = useState(() => Math.max(items.length, 12));
@@ -333,10 +336,20 @@ export default function ArcFlowCarousel({
 
     // Land on the first card and paint one frame before the ticker starts.
     draw(1);
+    if (effectivePaused) {
+      return;
+    }
     gsap.ticker.add(tick);
 
     return () => gsap.ticker.remove(tick);
-  }, [autoRotateSpeed, paused, pauseOnHover, reduceMotion, slotCount, smoothing, total]);
+  }, [autoRotateSpeed, effectivePaused, pauseOnHover, reduceMotion, slotCount, smoothing, total]);
+
+  useEffect(() => {
+    if (effectivePaused || total <= 1) return;
+    const prevIdx = (activeIndex - 1 + total) % total;
+    const nextIdx = (activeIndex + 1) % total;
+    preloadMediaImages([items[prevIdx]?.src, items[nextIdx]?.src]);
+  }, [activeIndex, effectivePaused, items, total]);
 
   // Pointer drag + flick.
   useEffect(() => {
@@ -529,6 +542,7 @@ export default function ArcFlowCarousel({
               <img
                 src={item.src}
                 alt={item.alt ?? `Slide ${(i % total) + 1}`}
+                decoding="async"
                 draggable={false}
                 onError={(e) => {
                   e.currentTarget.style.opacity = "0";

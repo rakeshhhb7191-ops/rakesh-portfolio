@@ -4,6 +4,11 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import SmoothButton from "@/src/components/ui/smooth-button";
 import { cn } from "@/src/lib/utils";
 import { computeCircularOffset, shouldPlayCarouselVideo } from "@/src/utils/portfolioMath";
+import {
+  preloadMediaImages,
+  releaseVideoElement,
+  useIsTabHidden,
+} from "@/src/utils/useViewportActive";
 import { useReducedMotion } from "motion/react";
 import type { KeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -63,7 +68,7 @@ const CoverflowCarousel = ({
   const [internalIndex, setInternalIndex] = useState(0);
   const isControlled = indexProp !== undefined;
   const activeIndex = isControlled ? indexProp : internalIndex;
-  const [isTabHidden, setIsTabHidden] = useState(false);
+  const isTabHidden = useIsTabHidden();
   const [isDragging, setIsDragging] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
@@ -138,12 +143,16 @@ const CoverflowCarousel = ({
   ]);
 
   useEffect(() => {
-    const handleVisibility = () => {
-      setIsTabHidden(document.hidden);
-    };
+    if (paused || isTabHidden || total <= 1) return;
+    const prevIdx = (activeIndex - 1 + total) % total;
+    const nextIdx = (activeIndex + 1) % total;
+    preloadMediaImages([items[prevIdx]?.image, items[nextIdx]?.image]);
+  }, [activeIndex, isTabHidden, items, paused, total]);
 
-    document.addEventListener("visibilitychange", handleVisibility);
-    return () => document.removeEventListener("visibilitychange", handleVisibility);
+  useEffect(() => {
+    return () => {
+      releaseVideoElement(activeVideoRef.current);
+    };
   }, []);
 
   useLayoutEffect(() => {

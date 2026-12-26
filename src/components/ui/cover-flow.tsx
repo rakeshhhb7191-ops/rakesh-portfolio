@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { CoverFlowSlide, PHOTOGRAPHY_SLIDES } from '../../data/cases';
 import { computeCoverTransform, wrapSlideIndex } from '../../utils/portfolioMath';
+import { preloadMediaImages, useIsTabHidden } from '../../utils/useViewportActive';
 
 export interface CoverFlowProps {
   items?: CoverFlowSlide[];
@@ -143,6 +144,7 @@ export const CoverFlow: React.FC<CoverFlowProps> = ({
   style,
 }) => {
   const total = items.length;
+  const tabHidden = useIsTabHidden();
   const [activeIndex, setActiveIndex] = useState(0);
   const [isHovering, setIsHovering] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -171,14 +173,21 @@ export const CoverFlow: React.FC<CoverFlowProps> = ({
   );
 
   useEffect(() => {
-    if (!autoplay || paused || reducedMotion || isHovering || isDragging || total <= 1) {
+    if (paused || tabHidden || total <= 1) return;
+    const prevIdx = wrapSlideIndex(activeIndex - 1, total);
+    const nextIdx = wrapSlideIndex(activeIndex + 1, total);
+    preloadMediaImages([items[prevIdx]?.imageUrl, items[nextIdx]?.imageUrl]);
+  }, [activeIndex, items, paused, tabHidden, total]);
+
+  useEffect(() => {
+    if (!autoplay || paused || tabHidden || reducedMotion || isHovering || isDragging || total <= 1) {
       return;
     }
     const timer = window.setInterval(() => {
       setActiveIndex((prev) => wrapSlideIndex(prev + 1, total));
     }, autoplayIntervalMs);
     return () => window.clearInterval(timer);
-  }, [autoplay, autoplayIntervalMs, isDragging, isHovering, paused, reducedMotion, total]);
+  }, [autoplay, autoplayIntervalMs, isDragging, isHovering, paused, reducedMotion, tabHidden, total]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
@@ -306,7 +315,7 @@ export const CoverFlow: React.FC<CoverFlowProps> = ({
                     className="coverflow-card-img"
                     style={{ objectPosition: item.objectPosition ?? 'center center' }}
                     loading="eager"
-                    decoding={Math.abs(offset) <= 2 ? 'sync' : 'async'}
+                    decoding="async"
                     draggable={false}
                     referrerPolicy="no-referrer"
                     onError={() => markImageFailed(item.id)}
@@ -325,7 +334,7 @@ export const CoverFlow: React.FC<CoverFlowProps> = ({
                     className="coverflow-card-img"
                     style={{ objectPosition: item.objectPosition ?? 'center center' }}
                     loading="eager"
-                    decoding={Math.abs(offset) <= 2 ? 'sync' : 'async'}
+                    decoding="async"
                     draggable={false}
                     referrerPolicy="no-referrer"
                     onError={() => markImageFailed(item.id)}

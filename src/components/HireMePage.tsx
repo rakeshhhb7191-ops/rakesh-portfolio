@@ -14,6 +14,7 @@ import {
   validateProjectInquiry,
 } from '../utils/portfolioMath';
 import { useAboutToFollowScroll } from '../utils/useAboutToFollowScroll';
+import { useIsNearViewport } from '../utils/useViewportActive';
 import { SocialItem, SocialTooltip } from './ui/social-media';
 import { CrowdCanvas } from './ui/skiper39';
 import { LiquidMetalButton } from './ui/liquid-metal-button';
@@ -86,6 +87,7 @@ export const HireMePage: React.FC<HireMePageProps> = ({
   });
   const [errors, setErrors] = useState<Partial<Record<keyof ProjectInquiryInput, string>>>({});
   const [submittedChannel, setSubmittedChannel] = useState<'whatsapp' | 'gmail' | null>(null);
+  const followActive = useIsNearViewport(sectionRef ?? stageWrapRef, visible, scrollRef);
 
   useEffect(() => {
     if (!visible) {
@@ -403,7 +405,7 @@ export const HireMePage: React.FC<HireMePageProps> = ({
                 onClick={() => setShowBriefForm(true)}
                 tabIndex={visible ? 0 : -1}
                 testId="hire-start-project"
-                paused={!visible}
+                paused={!followActive}
               />
             </div>
 
@@ -810,7 +812,7 @@ export const HireMePage: React.FC<HireMePageProps> = ({
               src="/assets/open-peeps-sheet.png"
               rows={15}
               cols={7}
-              paused={!visible || reducedMotion}
+              paused={!followActive || reducedMotion}
               className="h-full w-full"
             />
             <div className="follow-crowd-fog" />

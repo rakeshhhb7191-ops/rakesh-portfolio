@@ -36,19 +36,22 @@ export const PortfolioIntroLoader: React.FC<PortfolioIntroLoaderProps> = ({
     const durationMs = 560;
     const startAt = performance.now();
     let rafId = 0;
+    const pendingTimers: number[] = [];
 
     const triggerExit = () => {
       if (exitStartedRef.current) return;
       exitStartedRef.current = true;
       setCount(100);
-      window.setTimeout(() => {
+      const t1 = window.setTimeout(() => {
         setExiting(true);
         onRevealStart?.();
-        window.setTimeout(() => {
+        const t2 = window.setTimeout(() => {
           setGone(true);
           onComplete();
         }, 320);
+        pendingTimers.push(t2);
       }, 60);
+      pendingTimers.push(t1);
     };
 
     const tick = (now: number) => {
@@ -76,6 +79,7 @@ export const PortfolioIntroLoader: React.FC<PortfolioIntroLoaderProps> = ({
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
       window.clearTimeout(failsafe);
+      pendingTimers.forEach((id) => window.clearTimeout(id));
     };
   }, [onComplete, onRevealStart, reducedMotion, skip]);
 

@@ -9,6 +9,11 @@ import {
   resolveTumbleVideoMuted,
   wrapSlideIndex,
 } from "@/src/utils/portfolioMath";
+import {
+  preloadMediaImages,
+  releaseVideoElement,
+  useIsTabHidden,
+} from "@/src/utils/useViewportActive";
 
 export interface StudioPreviewSlide {
   id: string;
@@ -49,6 +54,8 @@ export default function StudioPreviewStage({
   const [failedVideos, setFailedVideos] = React.useState<Record<string, boolean>>({});
 
   const total = slides.length;
+  const tabHidden = useIsTabHidden();
+  const effectivePaused = paused || tabHidden;
   const activeSlide = slides[activeIndex] ?? slides[0];
   const rawPlayableUrl = normalizeMediaVideoUrl(activeSlide?.videoUrl);
   const playableUrl = activeSlide && failedVideos[activeSlide.id] ? "" : rawPlayableUrl;
@@ -78,7 +85,7 @@ export default function StudioPreviewStage({
     const vid = videoRef.current;
     if (!vid || !playableUrl) return;
     vid.muted = isMuted;
-    if (paused) {
+    if (effectivePaused) {
       if (!vid.paused) vid.pause();
       return;
     }
@@ -92,7 +99,20 @@ export default function StudioPreviewStage({
         }
       });
     }
-  }, [isMuted, paused, playableUrl, activeIndex]);
+  }, [effectivePaused, isMuted, playableUrl, activeIndex]);
+
+  React.useEffect(() => {
+    if (effectivePaused || total <= 1) return;
+    const prevSlide = slides[wrapSlideIndex(activeIndex - 1, total)];
+    const nextSlide = slides[wrapSlideIndex(activeIndex + 1, total)];
+    preloadMediaImages([prevSlide?.image, nextSlide?.image]);
+  }, [activeIndex, effectivePaused, slides, total]);
+
+  React.useEffect(() => {
+    return () => {
+      releaseVideoElement(videoRef.current);
+    };
+  }, []);
 
   React.useEffect(() => {
     const el = containerRef.current;
@@ -236,6 +256,7 @@ export default function StudioPreviewStage({
                 <img
                   src={slide.image}
                   alt={slide.alt}
+                  decoding="async"
                   draggable={false}
                   referrerPolicy="no-referrer"
                   onError={() =>
@@ -270,7 +291,7 @@ export default function StudioPreviewStage({
                   ref={videoRef}
                   src={slidePlayableUrl}
                   poster={showImage ? slide.image : undefined}
-                  autoPlay={!paused}
+                  autoPlay={!effectivePaused}
                   muted={isMuted}
                   loop
                   playsInline
@@ -286,7 +307,7 @@ export default function StudioPreviewStage({
                     setVideoReady(true);
                     setIsBuffering(false);
                     const vid = e.currentTarget;
-                    if (!paused && vid.paused) {
+                    if (!effectivePaused && vid.paused) {
                       vid.muted = isMuted;
                       vid.play().catch((err: unknown) => {
                         if (!vid.muted && isAutoplayNotAllowedError(err)) {
@@ -301,7 +322,7 @@ export default function StudioPreviewStage({
                     setVideoReady(true);
                     setIsBuffering(false);
                     const vid = e.currentTarget;
-                    if (!paused && vid.paused) {
+                    if (!effectivePaused && vid.paused) {
                       vid.muted = isMuted;
                       vid.play().catch((err: unknown) => {
                         if (!vid.muted && isAutoplayNotAllowedError(err)) {
@@ -316,7 +337,7 @@ export default function StudioPreviewStage({
                     setVideoReady(true);
                     setIsBuffering(false);
                     const vid = e.currentTarget;
-                    if (!paused && vid.paused) {
+                    if (!effectivePaused && vid.paused) {
                       vid.muted = isMuted;
                       vid.play().catch(() => {});
                     }
@@ -326,10 +347,10 @@ export default function StudioPreviewStage({
                     setIsBuffering(false);
                   }}
                   onWaiting={(e) => {
-                    if (e.currentTarget.readyState < 3 && !paused) setIsBuffering(true);
+                    if (e.currentTarget.readyState < 3 && !effectivePaused) setIsBuffering(true);
                   }}
                   onStalled={(e) => {
-                    if (e.currentTarget.readyState < 3 && !paused) setIsBuffering(true);
+                    if (e.currentTarget.readyState < 3 && !effectivePaused) setIsBuffering(true);
                   }}
                   onTimeUpdate={() => {
                     if (!videoReady) setVideoReady(true);
@@ -340,7 +361,7 @@ export default function StudioPreviewStage({
                 />
               )}
 
-              {isCenter && slidePlayableUrl && isBuffering && !paused && (
+              {isCenter && slidePlayableUrl && isBuffering && !effectivePaused && (
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute top-3 right-3 z-20 inline-flex items-center gap-1.5 rounded-full bg-black/65 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-white/90 backdrop-blur-sm border border-white/15"

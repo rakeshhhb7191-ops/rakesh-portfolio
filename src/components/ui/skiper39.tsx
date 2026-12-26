@@ -292,6 +292,7 @@ const CrowdCanvas = ({
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
       if (!w || !h) return;
+      if (w === stage.width && h === stage.height) return;
 
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       stage.width = w;

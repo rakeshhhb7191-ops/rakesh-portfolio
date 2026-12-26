@@ -20,6 +20,11 @@ import {
   type MediaOrientation,
 } from "@/src/utils/portfolioMath";
 import {
+  preloadMediaImages,
+  releaseVideoElement,
+  useIsTabHidden,
+} from "@/src/utils/useViewportActive";
+import {
   DraggableContainer,
   GridBody,
   GridItem,
@@ -59,6 +64,7 @@ export default function InfiniteVideoWall({
   const [isBuffering, setIsBuffering] = React.useState(false);
 
   const total = items.length;
+  const tabHidden = useIsTabHidden();
   const activeModalIndex = selectedIndex;
   const activeItem = activeModalIndex !== null ? items[activeModalIndex] : undefined;
   const playableUrl = normalizeMediaVideoUrl(activeItem?.videoUrl);
@@ -68,7 +74,7 @@ export default function InfiniteVideoWall({
     userMuted,
     autoplayBlockedAudio
   );
-  const effectivePaused = paused || isUserPaused;
+  const effectivePaused = paused || tabHidden || isUserPaused;
 
   React.useEffect(() => {
     const vid = videoRef.current;
@@ -101,6 +107,19 @@ export default function InfiniteVideoWall({
       });
     }
   }, [activeModalIndex, effectivePaused, isMuted, playableUrl]);
+
+  React.useEffect(() => {
+    if (activeModalIndex === null || total <= 1) return;
+    const prevIdx = wrapSlideIndex(activeModalIndex - 1, total);
+    const nextIdx = wrapSlideIndex(activeModalIndex + 1, total);
+    preloadMediaImages([items[prevIdx]?.src, items[nextIdx]?.src]);
+  }, [activeModalIndex, items, total]);
+
+  React.useEffect(() => {
+    return () => {
+      releaseVideoElement(videoRef.current);
+    };
+  }, []);
 
   const openItem = React.useCallback(
     (idx: number) => {
@@ -209,6 +228,7 @@ export default function InfiniteVideoWall({
                       src={item.src}
                       alt={item.alt}
                       draggable={false}
+                      decoding="async"
                       loading="eager"
                       referrerPolicy="no-referrer"
                       onError={(e) => {
@@ -311,8 +331,10 @@ export default function InfiniteVideoWall({
             }`}
           >
             <img
+              key={`${activeItem.id}-poster`}
               src={activeItem.src}
               alt={activeItem.alt}
+              decoding="async"
               draggable={false}
               onError={(e) => {
                 e.currentTarget.style.opacity = "0";
@@ -322,7 +344,7 @@ export default function InfiniteVideoWall({
 
             {isVideoItem && playableUrl && (
               <video
-                key={activeItem.id}
+                key={`${activeItem.id}-video`}
                 ref={videoRef}
                 src={playableUrl}
                 poster={activeItem.src}

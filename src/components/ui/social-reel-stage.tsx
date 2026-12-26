@@ -12,6 +12,11 @@ import {
   SocialSlideOrientation,
   wrapSlideIndex,
 } from "@/src/utils/portfolioMath";
+import {
+  preloadMediaImages,
+  releaseVideoElement,
+  useIsTabHidden,
+} from "@/src/utils/useViewportActive";
 
 export interface SocialReelSlide {
   id: string;
@@ -72,6 +77,8 @@ export default function SocialReelStage({
   const currentSlides = hasFolders ? (activeFolder?.slides ?? []) : items;
 
   const total = currentSlides.length;
+  const tabHidden = useIsTabHidden();
+  const effectivePaused = paused || tabHidden;
   const activeItem = currentSlides[activeIndex] ?? currentSlides[0];
   const activeOrientation: SocialSlideOrientation =
     activeItem?.orientation === "landscape" ? "landscape" : "portrait";
@@ -115,7 +122,7 @@ export default function SocialReelStage({
     if (!vid || !activeVideoUrl) return;
     vid.muted = isMuted;
 
-    if (paused || (hasFolders && !activeFolder)) {
+    if (effectivePaused || (hasFolders && !activeFolder)) {
       if (!vid.paused) vid.pause();
       return;
     }
@@ -130,7 +137,20 @@ export default function SocialReelStage({
         }
       });
     }
-  }, [activeFolder, activeVideoUrl, hasFolders, isMuted, paused]);
+  }, [activeFolder, activeVideoUrl, effectivePaused, hasFolders, isMuted]);
+
+  React.useEffect(() => {
+    if (effectivePaused || total <= 1) return;
+    const prevSlide = currentSlides[wrapSlideIndex(activeIndex - 1, total)];
+    const nextSlide = currentSlides[wrapSlideIndex(activeIndex + 1, total)];
+    preloadMediaImages([prevSlide?.image, nextSlide?.image]);
+  }, [activeIndex, currentSlides, effectivePaused, total]);
+
+  React.useEffect(() => {
+    return () => {
+      releaseVideoElement(videoRef.current);
+    };
+  }, []);
 
   // Native non-passive wheel listener for smooth slide stepping when inside a folder
   React.useEffect(() => {
@@ -479,7 +499,7 @@ export default function SocialReelStage({
                       aria-label={item.alt}
                       src={playable}
                       poster={item.image}
-                      autoPlay={!paused}
+                      autoPlay={!effectivePaused}
                       muted={isMuted}
                       loop
                       playsInline
@@ -493,7 +513,7 @@ export default function SocialReelStage({
                         setVideoReady(true);
                         setIsBuffering(false);
                         const vid = e.currentTarget;
-                        if (!paused && vid.paused) {
+                        if (!effectivePaused && vid.paused) {
                           vid.muted = isMuted;
                           vid.play().catch((err: unknown) => {
                             if (!vid.muted && isAutoplayNotAllowedError(err)) {
@@ -508,7 +528,7 @@ export default function SocialReelStage({
                         setVideoReady(true);
                         setIsBuffering(false);
                         const vid = e.currentTarget;
-                        if (!paused && vid.paused) {
+                        if (!effectivePaused && vid.paused) {
                           vid.muted = isMuted;
                           vid.play().catch((err: unknown) => {
                             if (!vid.muted && isAutoplayNotAllowedError(err)) {
@@ -523,7 +543,7 @@ export default function SocialReelStage({
                         setVideoReady(true);
                         setIsBuffering(false);
                         const vid = e.currentTarget;
-                        if (!paused && vid.paused) {
+                        if (!effectivePaused && vid.paused) {
                           vid.muted = isMuted;
                           vid.play().catch(() => {});
                         }
@@ -533,10 +553,10 @@ export default function SocialReelStage({
                         setIsBuffering(false);
                       }}
                       onWaiting={(e) => {
-                        if (e.currentTarget.readyState < 3 && !paused) setIsBuffering(true);
+                        if (e.currentTarget.readyState < 3 && !effectivePaused) setIsBuffering(true);
                       }}
                       onStalled={(e) => {
-                        if (e.currentTarget.readyState < 3 && !paused) setIsBuffering(true);
+                        if (e.currentTarget.readyState < 3 && !effectivePaused) setIsBuffering(true);
                       }}
                       onTimeUpdate={() => {
                         if (!videoReady) setVideoReady(true);
@@ -546,7 +566,7 @@ export default function SocialReelStage({
                       className={`absolute inset-0 h-full w-full pointer-events-none transition-opacity duration-200 ${fitClass}`}
                     />
                   )}
-                  {isActive && playable && isBuffering && !paused && (
+                  {isActive && playable && isBuffering && !effectivePaused && (
                     <div
                       aria-hidden="true"
                       className="pointer-events-none absolute top-3 right-3 z-20 inline-flex items-center gap-1.5 rounded-full bg-black/65 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-white/90 backdrop-blur-sm border border-white/15"

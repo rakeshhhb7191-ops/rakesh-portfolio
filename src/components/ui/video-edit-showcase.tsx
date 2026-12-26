@@ -10,6 +10,11 @@ import {
   resolveTumbleVideoMuted,
   wrapSlideIndex,
 } from "@/src/utils/portfolioMath";
+import {
+  preloadMediaImages,
+  releaseVideoElement,
+  useIsTabHidden,
+} from "@/src/utils/useViewportActive";
 
 export interface VideoEditSlide {
   id: string;
@@ -49,10 +54,11 @@ export default function VideoEditShowcase({
   const [isScrubbing, setIsScrubbing] = React.useState(false);
 
   const total = slides.length;
+  const tabHidden = useIsTabHidden();
   const activeSlide = slides[activeIndex] ?? slides[0];
   const playableUrl = normalizeMediaVideoUrl(activeSlide?.videoUrl);
   const hasVideo = Boolean(playableUrl);
-  const isEffectivePaused = paused || isUserPaused;
+  const isEffectivePaused = paused || tabHidden || isUserPaused;
 
   const isMuted = resolveTumbleVideoMuted(
     activeSlide?.hasAudio,
@@ -68,14 +74,29 @@ export default function VideoEditShowcase({
     [total]
   );
 
-  // Reset timeline counters when changing reel
-  React.useEffect(() => {
-    setVideoReady(false);
-    setIsBuffering(Boolean(playableUrl));
+  // Reset timeline counters when changing reel and avoid buffering flash on cached videos
+  React.useLayoutEffect(() => {
+    const vid = videoRef.current;
+    const ready = Boolean(vid && vid.readyState >= 2);
+    setVideoReady(ready);
+    setIsBuffering(Boolean(playableUrl) && !ready);
     setCurrentTime(0);
-    setDuration(0);
+    setDuration(vid && Number.isFinite(vid.duration) ? vid.duration : 0);
     setIsUserPaused(false);
   }, [activeIndex, playableUrl]);
+
+  React.useEffect(() => {
+    if (paused || tabHidden || total <= 1) return;
+    const prevSlide = slides[wrapSlideIndex(activeIndex - 1, total)];
+    const nextSlide = slides[wrapSlideIndex(activeIndex + 1, total)];
+    preloadMediaImages([prevSlide?.poster, nextSlide?.poster]);
+  }, [activeIndex, paused, slides, tabHidden, total]);
+
+  React.useEffect(() => {
+    return () => {
+      releaseVideoElement(videoRef.current);
+    };
+  }, []);
 
   // Manage single active <video> playback cleanly
   React.useEffect(() => {
@@ -192,8 +213,10 @@ export default function VideoEditShowcase({
           {/* Instant crisp poster frame underneath video */}
           {activeSlide?.poster && (
             <img
+              key={activeSlide.id}
               src={activeSlide.poster}
               alt={activeSlide.alt}
+              decoding="async"
               referrerPolicy="no-referrer"
               draggable={false}
               onError={(e) => {

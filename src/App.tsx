@@ -613,13 +613,15 @@ export default function App() {
 
       if (plate) {
         plate.getAnimations().forEach((a) => a.cancel());
+        plate.style.opacity = '0';
         plate.animate(
           [
-            { opacity: 0, transform: 'scale(1.06)' },
+            { opacity: 0, transform: 'scale(1.04)' },
             { opacity: 1, transform: 'scale(1)' },
           ],
           {
-            duration: 620,
+            duration: 500,
+            delay: 140,
             fill: 'both',
             easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
           }
@@ -627,31 +629,33 @@ export default function App() {
       }
       if (mobileHero && phoneHeroActiveRef.current) {
         mobileHero.getAnimations().forEach((a) => a.cancel());
+        mobileHero.style.opacity = '0';
         mobileHero.animate(
           [
-            { opacity: 0, transform: 'scale(1.04)' },
+            { opacity: 0, transform: 'scale(1.03)' },
             { opacity: 1, transform: 'scale(1)' },
           ],
           {
-            duration: 620,
+            duration: 500,
+            delay: 140,
             fill: 'both',
             easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
           }
         );
       }
       const storyIn = [
-        { opacity: 0, transform: 'translateY(16px)' },
+        { opacity: 0, transform: 'translateY(14px)' },
         { opacity: 1, transform: 'translateY(0px)' },
       ];
       storyRef.current?.animate(storyIn, {
-        duration: 560,
-        delay: 100,
+        duration: 480,
+        delay: 180,
         fill: 'both',
         easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
       });
       mobileStoryRef.current?.animate(storyIn, {
-        duration: 560,
-        delay: 100,
+        duration: 480,
+        delay: 180,
         fill: 'both',
         easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
       });
@@ -1765,12 +1769,13 @@ export default function App() {
         ref={editorialScrollRef}
         data-testid="editorial-scroll-stage"
         aria-hidden={!editorialVisible}
-        className={`fixed inset-0 z-[12] overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y select-text text-white transition-opacity duration-300 ease-out ${
+        className={`fixed inset-0 z-[12] overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y select-text text-white transition-opacity duration-200 ease-out ${
           editorialVisible ? 'opacity-100 pointer-events-auto visible' : 'opacity-0 pointer-events-none invisible'
         }`}
       >
         <ClientsPage
           visible={editorialVisible}
+          scrollRef={editorialScrollRef}
           sectionRef={clientsSectionRef}
           onBackToWork={() => toCase(PORTFOLIO_CASES.length - 1)}
         />

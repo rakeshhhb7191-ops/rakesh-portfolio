@@ -16,6 +16,11 @@ import {
   wrapDeckIndex as wrap,
   type TumblePose as Pose,
 } from "@/src/utils/portfolioMath";
+import {
+  preloadMediaImages,
+  releaseVideoElement,
+  useIsTabHidden,
+} from "@/src/utils/useViewportActive";
 
 export { clamp01, wrap, fallAngle, deckAdvance, cardPose, type Pose };
 
@@ -78,8 +83,10 @@ export default function TumbleDeckShowcase({
   const [autoplayBlockedAudio, setAutoplayBlockedAudio] = React.useState(false);
   const [frontBuffering, setFrontBuffering] = React.useState(false);
   const lastSyncedFrontRef = React.useRef<number>(-1);
-  const pausedRef = React.useRef(paused);
-  pausedRef.current = paused;
+  const tabHidden = useIsTabHidden();
+  const effectivePaused = paused || tabHidden;
+  const pausedRef = React.useRef(effectivePaused);
+  pausedRef.current = effectivePaused;
   const userMutedRef = React.useRef(userMuted);
   userMutedRef.current = userMuted;
   const autoplayBlockedRef = React.useRef(autoplayBlockedAudio);
@@ -282,6 +289,7 @@ export default function TumbleDeckShowcase({
       if (slotK.current[j] !== k) {
         slotK.current[j] = k;
         const c = cards[k];
+        img.style.opacity = "1";
         img.src = c.src;
         img.alt = c.alt ?? "";
         img.style.objectPosition = c.objectPosition ?? "50% 40%";
@@ -310,7 +318,20 @@ export default function TumbleDeckShowcase({
   // Re-sync active videos when paused/mute changes externally.
   React.useEffect(() => {
     syncVideos(frontIndexRef.current, true);
-  }, [paused, userMuted, autoplayBlockedAudio, syncVideos]);
+  }, [effectivePaused, userMuted, autoplayBlockedAudio, syncVideos]);
+
+  // Preload adjacent poster stills and release video decoders cleanly on unmount.
+  React.useEffect(() => {
+    if (effectivePaused || n <= 1) return;
+    preloadMediaImages([cards[activeIndex - 1]?.src, cards[activeIndex + 1]?.src]);
+  }, [activeIndex, cards, effectivePaused, n]);
+
+  React.useEffect(() => {
+    const videos = videoRefs.current;
+    return () => {
+      videos.forEach((vid) => releaseVideoElement(vid));
+    };
+  }, []);
 
   // Cleanup white flash tween on unmount
   React.useEffect(() => {

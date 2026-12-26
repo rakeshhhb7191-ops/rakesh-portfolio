@@ -101,11 +101,12 @@ html,
 body,
 #root {
   width: 100%;
-  max-width: 100%;
+  max-width: 100vw;
   height: 100%;
   margin: 0;
   padding: 0;
   overflow: hidden;
+  overflow-x: hidden;
   background-color: var(--cobalt-950);
   color: #ffffff;
   font-family: "Inter Tight", -apple-system, BlinkMacSystemFont, sans-serif;

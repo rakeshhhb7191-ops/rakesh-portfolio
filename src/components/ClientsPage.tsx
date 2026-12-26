@@ -28,11 +28,13 @@ import {
   parseStoredLiveReviews,
   validateClientReview,
 } from '../utils/portfolioMath';
+import { useIsNearViewport } from '../utils/useViewportActive';
 import { InfiniteMovingCardItem, InfiniteMovingCards } from './ui/infinite-moving-cards';
 import { InfiniteSlider } from './ui/infinite-slider';
 
 interface ClientsPageProps {
   visible: boolean;
+  scrollRef?: React.RefObject<HTMLDivElement | null>;
   sectionRef?: React.RefObject<HTMLElement | null>;
   onBackToWork: () => void;
 }
@@ -159,6 +161,7 @@ function getReviewInitials(name?: string): string {
 
 export const ClientsPage: React.FC<ClientsPageProps> = ({
   visible,
+  scrollRef,
   sectionRef,
   onBackToWork,
 }) => {
@@ -166,6 +169,8 @@ export const ClientsPage: React.FC<ClientsPageProps> = ({
   const headerRef = useRef<HTMLDivElement | null>(null);
   const trackWrapRef = useRef<HTMLDivElement | null>(null);
   const reviewsWrapRef = useRef<HTMLDivElement | null>(null);
+  const brandsInView = useIsNearViewport(trackWrapRef, visible, scrollRef);
+  const reviewsInView = useIsNearViewport(reviewsWrapRef, visible, scrollRef);
   const [failedAvatars, setFailedAvatars] = useState<Record<string, boolean>>({});
   const STORAGE_KEY = 'rakesh_portfolio_live_reviews_v1';
 
@@ -345,7 +350,7 @@ export const ClientsPage: React.FC<ClientsPageProps> = ({
           gap={18}
           duration={42}
           durationOnHover={86}
-          paused={!visible}
+          paused={!brandsInView}
           className="w-full py-0.5"
         >
           {sliderBrands.map((client) => (
@@ -739,7 +744,7 @@ export const ClientsPage: React.FC<ClientsPageProps> = ({
           direction="left"
           speed="slow"
           pauseOnHover
-          paused={!visible}
+          paused={!reviewsInView}
           gap={18}
           showGradientMask
           renderItem={(item) => {
