@@ -2,9 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { STUDIO_PROFILE } from '../data/cases';
 import { computeLocalHoverTilt } from '../utils/portfolioMath';
+import { useAboutToFollowScroll } from '../utils/useAboutToFollowScroll';
 
 interface AboutPageProps {
   visible: boolean;
+  scrollRef?: React.RefObject<HTMLDivElement | null>;
   sectionRef?: React.RefObject<HTMLElement | null>;
   reducedMotion: boolean;
   resetNonce?: number;
@@ -12,6 +14,7 @@ interface AboutPageProps {
 
 export const AboutPage: React.FC<AboutPageProps> = ({
   visible,
+  scrollRef,
   sectionRef,
   reducedMotion,
   resetNonce = 0,
@@ -37,6 +40,36 @@ export const AboutPage: React.FC<AboutPageProps> = ({
   const tiltFrameRef = useRef<HTMLDivElement | null>(null);
   const auraImgRef = useRef<HTMLImageElement | null>(null);
   const editorialColRef = useRef<HTMLDivElement | null>(null);
+  const stageContentRef = useRef<HTMLDivElement | null>(null);
+
+  useAboutToFollowScroll({
+    enabled: visible,
+    scrollRef,
+    sectionRef,
+    boundaryEdge: 'bottom',
+    reducedMotion,
+    deps: [resetNonce],
+    onReset: () => {
+      const stageEl = stageContentRef.current;
+      if (!stageEl) return;
+      stageEl.style.opacity = '';
+      stageEl.style.transform = '';
+      stageEl.style.willChange = '';
+    },
+    onUpdate: (state) => {
+      const stageEl = stageContentRef.current;
+      if (!stageEl) return;
+      if (state.aboutOpacity >= 0.999) {
+        stageEl.style.opacity = '';
+        stageEl.style.transform = '';
+        stageEl.style.willChange = '';
+      } else {
+        stageEl.style.willChange = 'transform, opacity';
+        stageEl.style.opacity = String(state.aboutOpacity);
+        stageEl.style.transform = `translate3d(0px, ${state.aboutTranslateY}px, 0) scale(${state.aboutScale})`;
+      }
+    },
+  });
 
   const handleFramePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (reducedMotion) return;
@@ -64,7 +97,12 @@ export const AboutPage: React.FC<AboutPageProps> = ({
       data-testid="about-page"
       className="relative w-full overflow-x-hidden border-t border-white/14 text-white"
     >
-      <div className="mx-auto flex w-full max-w-[1180px] flex-col justify-center px-5 pb-16 pt-20 sm:px-10 sm:py-24 lg:px-12 lg:py-24">
+      <div
+        ref={stageContentRef}
+        data-testid="about-transition-stage"
+        style={{ transformOrigin: '50% 65%' }}
+        className="mx-auto flex w-full max-w-[1180px] flex-col justify-center px-5 pb-16 pt-20 sm:px-10 sm:py-24 lg:px-12 lg:py-24"
+      >
         <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
           {/* Left Column: Clean Gallery-Matted Editorial Portrait */}
           <div className="relative lg:col-span-5 flex flex-col items-center justify-center">

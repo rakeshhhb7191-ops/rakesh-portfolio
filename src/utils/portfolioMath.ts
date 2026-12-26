@@ -1068,3 +1068,249 @@ export function computeSocialSlideTransform(
   };
 }
 
+export interface AboutToFollowInput {
+  boundaryY: number;
+  containerHeight: number;
+  remainingScroll?: number;
+  reducedMotion?: boolean;
+  forceSettled?: boolean;
+}
+
+export interface FollowStageLayerState {
+  opacity: number;
+  translateY: number;
+  scale: number;
+}
+
+export interface AboutToFollowTransitionState {
+  progress: number;
+  aboutOpacity: number;
+  aboutScale: number;
+  aboutTranslateY: number;
+  dividerOpacity: number;
+  dividerScaleX: number;
+  auraOpacity: number;
+  auraScale: number;
+  layers: FollowStageLayerState[];
+}
+
+const FOLLOW_STAGE_LAYER_SPECS = [
+  { start: 0.06, end: 0.56, offsetY: 28, startScale: 1 },
+  { start: 0.14, end: 0.68, offsetY: 42, startScale: 0.955 },
+  { start: 0.24, end: 0.78, offsetY: 36, startScale: 1 },
+  { start: 0.34, end: 0.86, offsetY: 32, startScale: 0.93 },
+  { start: 0.42, end: 0.94, offsetY: 34, startScale: 0.96 },
+  { start: 0.48, end: 0.98, offsetY: 24, startScale: 1 },
+] as const;
+
+const easeOutCubic = (t: number): number => 1 - Math.pow(1 - clamp01(t), 3);
+
+/**
+ * Computes coordinated GPU-friendly exit/reveal curves for scrolling from About
+ * (`#about-section`) into Follow & Hire Me (`#follow-section`).
+ */
+export function computeAboutToFollowTransition({
+  boundaryY,
+  containerHeight,
+  remainingScroll,
+  reducedMotion = false,
+  forceSettled = false,
+}: AboutToFollowInput): AboutToFollowTransitionState {
+  if (reducedMotion || forceSettled || containerHeight <= 0) {
+    return {
+      progress: 1,
+      aboutOpacity: 1,
+      aboutScale: 1,
+      aboutTranslateY: 0,
+      dividerOpacity: 1,
+      dividerScaleX: 1,
+      auraOpacity: 1,
+      auraScale: 1,
+      layers: FOLLOW_STAGE_LAYER_SPECS.map(() => ({
+        opacity: 1,
+        translateY: 0,
+        scale: 1,
+      })),
+    };
+  }
+
+  const startY = containerHeight * 0.92;
+  const endY = containerHeight * 0.26;
+  const rawProgress = clamp01((startY - boundaryY) / Math.max(1, startY - endY));
+  const atScrollEnd = typeof remainingScroll === 'number' && remainingScroll <= 14;
+  const progress = atScrollEnd ? 1 : rawProgress;
+
+  // Keep About at full contrast until Follow rises past the lower quarter
+  const exitT = easeOutCubic(clamp01((progress - 0.22) / 0.56));
+  const aboutOpacity = Number((1 - 0.56 * exitT).toFixed(4));
+  const aboutScale = Number((1 - 0.032 * exitT).toFixed(4));
+  const aboutTranslateY = Number((-20 * exitT).toFixed(2));
+
+  const dividerT = easeOutCubic(clamp01(progress / 0.48));
+  const dividerOpacity = Number((0.14 + 0.86 * dividerT).toFixed(4));
+  const dividerScaleX = Number((0.12 + 0.88 * dividerT).toFixed(4));
+
+  const auraT = easeOutCubic(clamp01((progress - 0.04) / 0.62));
+  const auraOpacity = Number(auraT.toFixed(4));
+  const auraScale = Number((0.82 + 0.18 * auraT).toFixed(4));
+
+  const layers = FOLLOW_STAGE_LAYER_SPECS.map((spec) => {
+    const layerT = easeOutCubic(clamp01((progress - spec.start) / (spec.end - spec.start)));
+    return {
+      opacity: Number(layerT.toFixed(4)),
+      translateY: Number(((1 - layerT) * spec.offsetY).toFixed(2)),
+      scale: Number((spec.startScale + (1 - spec.startScale) * layerT).toFixed(4)),
+    };
+  });
+
+  return {
+    progress: Number(progress.toFixed(4)),
+    aboutOpacity,
+    aboutScale,
+    aboutTranslateY,
+    dividerOpacity,
+    dividerScaleX,
+    auraOpacity,
+    auraScale,
+    layers,
+  };
+}
+
+export interface ClientReviewInput {
+  name: string;
+  role: string;
+  rating: number;
+  comment: string;
+}
+
+export interface ClientReviewValidationResult {
+  valid: boolean;
+  errors: Partial<Record<'name' | 'comment', string>>;
+}
+
+export interface LiveClientReviewItem {
+  id: string;
+  title: string;
+  description: string;
+  name: string;
+  role: string;
+  rating: number;
+  isLiveUserReview: true;
+}
+
+export const MAX_LIVE_REVIEW_LENGTH = 320;
+
+const DISALLOWED_REVIEW_PATTERN =
+  /(https?:\/\/|\bwww\.|\b(?:fuck(?:ing|ed|er)?|shit(?:ty)?|bitch(?:es)?|asshole|bastard|cunt|dickhead|whore|slut|motherfucker|bullshit)\b)/i;
+
+export function containsDisallowedReviewContent(text: string): boolean {
+  return DISALLOWED_REVIEW_PATTERN.test(text);
+}
+
+export function validateClientReview(input: ClientReviewInput): ClientReviewValidationResult {
+  const errors: Partial<Record<'name' | 'comment', string>> = {};
+  const trimmedName = input.name.trim();
+  const trimmedRole = input.role.trim();
+  const trimmedComment = input.comment.trim();
+
+  if (trimmedName.length < 2) {
+    errors.name = 'Enter your name (at least 2 characters).';
+  } else if (containsDisallowedReviewContent(trimmedName)) {
+    errors.name = 'Please avoid links or offensive language in your name.';
+  }
+  if (trimmedComment.length < 10) {
+    errors.comment = 'Write at least 10 characters for your review.';
+  } else if (trimmedComment.length > MAX_LIVE_REVIEW_LENGTH) {
+    errors.comment = `Please keep your review under ${MAX_LIVE_REVIEW_LENGTH} characters.`;
+  } else if (
+    containsDisallowedReviewContent(trimmedComment) ||
+    containsDisallowedReviewContent(trimmedRole)
+  ) {
+    errors.comment = 'Please keep your review respectful without links or offensive language.';
+  }
+
+  return {
+    valid: Object.keys(errors).length === 0,
+    errors,
+  };
+}
+
+export function buildClientReviewRecord(
+  input: ClientReviewInput,
+  timestampMs = Date.now()
+): LiveClientReviewItem {
+  const clampedRating = Math.max(1, Math.min(5, Math.round(Number(input.rating) || 5)));
+  const cleanRole = input.role.trim();
+  return {
+    id: `live-review-${timestampMs}`,
+    title: cleanRole || 'Client Review',
+    description: input.comment.trim(),
+    name: input.name.trim(),
+    role: cleanRole,
+    rating: clampedRating,
+    isLiveUserReview: true,
+  };
+}
+
+export function parseStoredLiveReviews(rawJson: string | null): LiveClientReviewItem[] {
+  if (!rawJson) return [];
+  try {
+    const parsed = JSON.parse(rawJson);
+    if (!Array.isArray(parsed)) return [];
+    const results: LiveClientReviewItem[] = [];
+    for (const entry of parsed) {
+      if (!entry || typeof entry !== 'object') continue;
+      const obj = entry as Record<string, unknown>;
+      const name = typeof obj.name === 'string' ? obj.name.trim() : '';
+      const description = typeof obj.description === 'string' ? obj.description.trim() : '';
+      if (name.length < 2 || description.length < 10) continue;
+      const id =
+        typeof obj.id === 'string' && obj.id.trim()
+          ? obj.id.trim()
+          : `live-review-${results.length + 1}`;
+      const role = typeof obj.role === 'string' ? obj.role.trim() : '';
+      if (
+        containsDisallowedReviewContent(name) ||
+        containsDisallowedReviewContent(description) ||
+        containsDisallowedReviewContent(role)
+      ) {
+        continue;
+      }
+      const ratingRaw = typeof obj.rating === 'number' ? obj.rating : 5;
+      const rating = Math.max(1, Math.min(5, Math.round(ratingRaw)));
+      results.push({
+        id,
+        title: role || 'Client Review',
+        description,
+        name,
+        role,
+        rating,
+        isLiveUserReview: true,
+      });
+    }
+    return results;
+  } catch {
+    return [];
+  }
+}
+
+export function buildReviewGmailUrl(
+  review: Pick<LiveClientReviewItem, 'name' | 'role' | 'rating' | 'description'>,
+  recipientEmail: string
+): string {
+  const subject = `Portfolio Review from ${review.name} (${review.rating}/5★)`;
+  const bodyLines = [
+    'Hi Rakesh,',
+    '',
+    `Here is my review after viewing your portfolio:`,
+    `"${review.description}"`,
+    '',
+    `Name: ${review.name}`,
+    review.role ? `Project / Role: ${review.role}` : null,
+    `Rating: ${review.rating} / 5`,
+  ].filter(Boolean);
+  return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
+    recipientEmail
+  )}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyLines.join('\n'))}`;
+}
+

@@ -13,6 +13,7 @@ import {
   ProjectInquiryInput,
   validateProjectInquiry,
 } from '../utils/portfolioMath';
+import { useAboutToFollowScroll } from '../utils/useAboutToFollowScroll';
 import { SocialItem, SocialTooltip } from './ui/social-media';
 import { CrowdCanvas } from './ui/skiper39';
 import { LiquidMetalButton } from './ui/liquid-metal-button';
@@ -67,6 +68,9 @@ export const HireMePage: React.FC<HireMePageProps> = ({
 }) => {
   const { contacts, followProfile } = STUDIO_PROFILE;
   const stageWrapRef = useRef<HTMLDivElement | null>(null);
+  const dividerLineRef = useRef<HTMLDivElement | null>(null);
+  const auraRef = useRef<HTMLDivElement | null>(null);
+  const bottomCrowdWrapRef = useRef<HTMLDivElement | null>(null);
   const accountsListRef = useRef<HTMLDivElement | null>(null);
   const scopeDropdownRef = useRef<HTMLDivElement | null>(null);
 
@@ -220,6 +224,64 @@ export const HireMePage: React.FC<HireMePageProps> = ({
     };
   }, [openPlatformId, reducedMotion, visible]);
 
+  const getFollowLayerElements = (): (HTMLElement | null)[] => {
+    const wrap = stageWrapRef.current;
+    const animKeys = ['eyebrow', 'headline', 'intro', 'primary-cta', 'tooltip-dock'] as const;
+    return [
+      ...animKeys.map((key) => wrap?.querySelector(`[data-hire-anim="${key}"]`) as HTMLElement | null),
+      bottomCrowdWrapRef.current,
+    ];
+  };
+
+  useAboutToFollowScroll({
+    enabled: visible,
+    scrollRef,
+    sectionRef,
+    boundaryEdge: 'top',
+    reducedMotion,
+    forceSettled: showBriefForm,
+    deps: [overviewNonce, briefNonce],
+    onReset: () => {
+      if (dividerLineRef.current) {
+        dividerLineRef.current.style.opacity = '';
+        dividerLineRef.current.style.transform = '';
+      }
+      if (auraRef.current) {
+        auraRef.current.style.opacity = '';
+        auraRef.current.style.transform = '';
+      }
+      getFollowLayerElements().forEach((el) => {
+        if (!el) return;
+        el.style.opacity = '';
+        el.style.transform = '';
+        el.style.willChange = '';
+      });
+    },
+    onUpdate: (state) => {
+      if (dividerLineRef.current) {
+        dividerLineRef.current.style.opacity = String(state.dividerOpacity);
+        dividerLineRef.current.style.transform = `scaleX(${state.dividerScaleX})`;
+      }
+      if (auraRef.current) {
+        auraRef.current.style.opacity = String(state.auraOpacity);
+        auraRef.current.style.transform = `scale(${state.auraScale})`;
+      }
+      getFollowLayerElements().forEach((el, idx) => {
+        if (!el) return;
+        const layer = state.layers[idx];
+        if (!layer || layer.opacity >= 0.999) {
+          el.style.opacity = '';
+          el.style.transform = '';
+          el.style.willChange = '';
+        } else {
+          el.style.willChange = 'transform, opacity';
+          el.style.opacity = String(layer.opacity);
+          el.style.transform = `translate3d(0px, ${layer.translateY}px, 0) scale(${layer.scale})`;
+        }
+      });
+    },
+  });
+
   const { gmailUrl, mailtoUrl, whatsappUrl } = buildInquiryLinks(form, {
     email: contacts.email,
     whatsapp: contacts.whatsapp,
@@ -275,8 +337,31 @@ export const HireMePage: React.FC<HireMePageProps> = ({
       ref={sectionRef}
       aria-label="Follow and Hire Rakesh B."
       data-testid="hire-page"
-      className="relative w-full overflow-x-hidden border-t border-white/14 text-white"
+      className="relative w-full overflow-x-hidden text-white"
     >
+      {/* Scroll-driven Horizon Divider & Warm Ambient Light Bridge from About -> Follow */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none mx-auto flex w-full max-w-[1180px] justify-center px-5 sm:px-10 lg:px-12"
+      >
+        <div
+          ref={dividerLineRef}
+          data-follow-divider="true"
+          className="h-px w-full origin-center bg-gradient-to-r from-transparent via-[#f6d086]/65 to-transparent"
+        />
+      </div>
+      <div
+        ref={auraRef}
+        aria-hidden="true"
+        data-follow-aura="true"
+        className="pointer-events-none absolute inset-x-0 top-0 mx-auto h-[340px] max-w-[880px] rounded-full"
+        style={{
+          background:
+            'radial-gradient(ellipse 68% 60% at 50% 24%, rgba(246, 208, 134, 0.14) 0%, rgba(140, 208, 250, 0.08) 44%, rgba(12, 34, 54, 0) 78%)',
+          filter: 'blur(28px)',
+        }}
+      />
+
       <div
         ref={stageWrapRef}
         className="relative z-10 flex w-full flex-col items-center"
@@ -715,7 +800,7 @@ export const HireMePage: React.FC<HireMePageProps> = ({
         </div>
 
         {/* Bottom Section: Expanded Animated Walking People (mobile gets a soft foggy bottom dissolve; desktop stays crisp) */}
-        <div className="mt-4 w-full flex flex-col">
+        <div ref={bottomCrowdWrapRef} className="mt-4 w-full flex flex-col">
           <div
             aria-hidden="true"
             data-testid="follow-crowd-layer"

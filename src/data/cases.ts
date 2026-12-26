@@ -61,8 +61,12 @@ export interface ClientBrandItem {
     | 'coffee'
     | 'mountain';
   logoImage?: string;
+  logoWordmarkImage?: string;
+  logoTitle?: string;
+  logoSubtitle?: string;
+  logoTitleColor?: string;
   cardBg?: string;
-  logoFormat?: 'wide' | 'square' | 'padded-square';
+  logoFormat?: 'wide' | 'square' | 'padded-square' | 'crest-with-text';
 }
 
 export interface FollowPlatformAccount {
@@ -122,7 +126,7 @@ export const STUDIO_PROFILE = {
   },
   clientsProfile: {
     scriptEyebrow: '',
-    headline: 'in good company',
+    headline: 'worked with',
     summary:
       'Studios, founders, cultural collectives, and digital brands partnered with across cinematography, visual identity, 3D motion, and interactive web.',
     metaSummary: '10+ Brand Collaborations · Commercial, Editorial & Web Motion',
@@ -134,9 +138,13 @@ export const STUDIO_PROFILE = {
         sector: 'Architecture',
         deliverable: 'Emblem · Launch Posters',
         iconKey: 'layers',
-        logoImage: '/assets/aistudio/IMG_20260914_143512_453.jpg_77847ac0.jpeg',
+        logoImage: '/assets/aistudio/muula_logo_crest.jpg',
+        logoWordmarkImage: '/assets/aistudio/muula_wordmark.jpg',
+        logoTitle: 'MÜULA',
+        logoSubtitle: 'Build with Earth',
+        logoTitleColor: '#844618',
         cardBg: '#ffffff',
-        logoFormat: 'padded-square',
+        logoFormat: 'crest-with-text',
       },
       {
         id: 'client-lathish',
@@ -171,6 +179,34 @@ export const STUDIO_PROFILE = {
         cardBg: '#00a0e3',
         logoFormat: 'wide',
       },
+      {
+        id: 'client-dsc-kannur',
+        indexLabel: '05',
+        name: 'DSC — Defence Security Corps',
+        sector: 'Defence Security Corps',
+        deliverable: 'Regimental Emblem & Visuals',
+        iconKey: 'layers',
+        logoImage: '/assets/aistudio/dsc_kannur_crest.jpg',
+        logoTitle: 'DSC',
+        logoSubtitle: 'Defence Security Corps',
+        logoTitleColor: '#7b1c17',
+        cardBg: '#f8f8f8',
+        logoFormat: 'crest-with-text',
+      },
+      {
+        id: 'client-ncc',
+        indexLabel: '06',
+        name: 'NCC — National Cadet Corps',
+        sector: 'Youth Defence & Training',
+        deliverable: 'Regimental & Event Visuals',
+        iconKey: 'layers',
+        logoImage: '/assets/aistudio/ncc_crest.jpg',
+        logoTitle: 'NCC',
+        logoSubtitle: 'National Cadet Corps',
+        logoTitleColor: '#1d3178',
+        cardBg: '#ffffff',
+        logoFormat: 'crest-with-text',
+      },
     ] as ClientBrandItem[],
     rowSecondary: [] as ClientBrandItem[],
     reviewsEyebrow: 'in their words',
@@ -200,6 +236,15 @@ export const STUDIO_PROFILE = {
         description:
           'The visuals are amazing which keeps us immersed in. Overall kudos to the guy, nice creativity.',
         name: 'Edwin',
+        role: '',
+        rating: 5,
+      },
+      {
+        id: 'review-spandana-pj',
+        title: 'Invitation Design & Motion',
+        description:
+          'We had a wonderful experience. The delivery was quick and the final invitation was exactly what we had asked for. Really appreciate his work. Highly recommended 😊',
+        name: 'Spandana P.J',
         role: '',
         rating: 5,
       },
@@ -763,7 +808,7 @@ export const GRAPHIC_DESIGN_SLIDES: SmoothSliderItem[] = [
     pad: '10px',
   },
   {
-    src: '/assets/aistudio/download__21__f8276314.jpeg',
+    src: '/assets/aistudio/muula_emblem_1024.jpg',
     alt: 'Muula — Build with Earth banyan root and layered soil emblem',
     label: 'LOGO 02',
     title: 'Muula Emblem',

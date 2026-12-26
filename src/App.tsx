@@ -1777,6 +1777,7 @@ export default function App() {
 
         <AboutPage
           visible={editorialVisible}
+          scrollRef={editorialScrollRef}
           sectionRef={aboutSectionRef}
           reducedMotion={reducedMotion}
           resetNonce={aboutResetNonce}

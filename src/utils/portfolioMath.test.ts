@@ -1,12 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildClientReviewRecord,
   buildInquiryLinks,
+  buildReviewGmailUrl,
   cardPose,
   clamp01,
   clampDeckPosition,
   clampSeekProgress,
   classifyCursorZone,
+  computeAboutToFollowTransition,
   computeArcActiveIndex,
   computeArcMetrics,
   computeCaseDescStagger,
@@ -35,12 +38,15 @@ import {
   isDeckCardVisibleIndex,
   lerpValue,
   normalizeMediaVideoUrl,
+  parseStoredLiveReviews,
   resolveSocialFolderIndex,
   resolveTumbleVideoMuted,
   shouldPlayCarouselVideo,
   stepCaseIndex,
   stepPortfolioStage,
   stepSocialFolderIndex,
+  validateClientReview,
+  containsDisallowedReviewContent,
   validateProjectInquiry,
   wrapArcAngle,
   wrapDeckIndex,
@@ -708,5 +714,111 @@ test('computeMobileHeroSubjectPointerTarget activates centered portrait cursor h
     normY: 0,
     proximity: 0,
   });
+});
+
+test('computeAboutToFollowTransition orchestrates scroll progress from About into Follow across states', () => {
+  // Follow completely below fold -> progress 0 and About stays 100% crisp
+  const beforeFold = computeAboutToFollowTransition({
+    boundaryY: 920,
+    containerHeight: 900,
+    remainingScroll: 700,
+  });
+  assert.equal(beforeFold.progress, 0);
+  assert.equal(beforeFold.aboutOpacity, 1);
+  assert.equal(beforeFold.aboutScale, 1);
+  assert.equal(beforeFold.aboutTranslateY, 0);
+  assert.equal(beforeFold.layers[0].opacity, 0);
+  assert.equal(beforeFold.layers[4].opacity, 0);
+
+  // Mid-scroll -> divider and earlier Follow layers lead later layers while About recedes gently
+  const midScroll = computeAboutToFollowTransition({
+    boundaryY: 460,
+    containerHeight: 900,
+    remainingScroll: 300,
+  });
+  assert.ok(midScroll.progress > 0.45 && midScroll.progress < 0.75);
+  assert.ok(midScroll.aboutOpacity < 1 && midScroll.aboutOpacity >= 0.44);
+  assert.ok(midScroll.aboutScale < 1 && midScroll.aboutTranslateY < 0);
+  assert.ok(midScroll.dividerScaleX > 0.9);
+  assert.ok(midScroll.layers[0].opacity > midScroll.layers[4].opacity);
+  assert.ok(midScroll.layers[1].translateY >= 0 && midScroll.layers[1].scale <= 1);
+
+  // Reached Follow section / bottom of scroll -> everything settled crisp at 1
+  const settledAtBottom = computeAboutToFollowTransition({
+    boundaryY: 360,
+    containerHeight: 900,
+    remainingScroll: 8,
+  });
+  assert.equal(settledAtBottom.progress, 1);
+  assert.equal(settledAtBottom.dividerOpacity, 1);
+  assert.equal(settledAtBottom.dividerScaleX, 1);
+  settledAtBottom.layers.forEach((layer) => {
+    assert.equal(layer.opacity, 1);
+    assert.equal(layer.translateY, 0);
+    assert.equal(layer.scale, 1);
+  });
+
+  // Reduced motion or forced settled ticket state -> no partial opacity or offset
+  const reduced = computeAboutToFollowTransition({
+    boundaryY: 600,
+    containerHeight: 900,
+    reducedMotion: true,
+  });
+  assert.equal(reduced.aboutOpacity, 1);
+  assert.equal(reduced.aboutScale, 1);
+  reduced.layers.forEach((layer) => {
+    assert.equal(layer.opacity, 1);
+    assert.equal(layer.translateY, 0);
+    assert.equal(layer.scale, 1);
+  });
+});
+
+test('validateClientReview, buildClientReviewRecord, and parseStoredLiveReviews handle live reviews safely', () => {
+  const invalid = validateClientReview({ name: 'A', role: '', rating: 5, comment: 'Too short' });
+  assert.equal(invalid.valid, false);
+  assert.ok(invalid.errors.name);
+  assert.ok(invalid.errors.comment);
+
+  const valid = validateClientReview({
+    name: '  Kiran Shetty  ',
+    role: '  FPV Film  ',
+    rating: 6,
+    comment: '  Loved the pacing and aerial transitions across the whole reel!  ',
+  });
+  assert.equal(valid.valid, true);
+
+  const built = buildClientReviewRecord(
+    {
+      name: '  Kiran Shetty  ',
+      role: '  FPV Film  ',
+      rating: 6,
+      comment: '  Loved the pacing and aerial transitions across the whole reel!  ',
+    },
+    1700000000000
+  );
+  assert.equal(built.id, 'live-review-1700000000000');
+  assert.equal(built.name, 'Kiran Shetty');
+  assert.equal(built.role, 'FPV Film');
+  assert.equal(built.rating, 5);
+  assert.equal(built.isLiveUserReview, true);
+
+  assert.deepEqual(parseStoredLiveReviews('not-json'), []);
+  const restored = parseStoredLiveReviews(JSON.stringify([built, { name: 'x', description: 'bad' }]));
+  assert.equal(restored.length, 1);
+  assert.equal(restored[0].name, 'Kiran Shetty');
+
+  const gmail = buildReviewGmailUrl(built, 'rakeshhh.b7191@gmail.com');
+  assert.ok(gmail.includes('to=rakeshhh.b7191%40gmail.com'));
+  assert.ok(gmail.includes('Kiran%20Shetty'));
+
+  assert.equal(containsDisallowedReviewContent('Great 3D logo work!'), false);
+  const spamReview = validateClientReview({
+    name: 'Visitor',
+    role: '',
+    rating: 5,
+    comment: 'Check out my website https://spam-site.example right now!',
+  });
+  assert.equal(spamReview.valid, false);
+  assert.ok(spamReview.errors.comment);
 });
 

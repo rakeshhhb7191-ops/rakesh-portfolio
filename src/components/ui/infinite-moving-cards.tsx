@@ -19,6 +19,7 @@ export type InfiniteMovingCardItem = {
   role?: string;
   rating?: number;
   tags?: string[];
+  isLiveUserReview?: boolean;
 };
 
 export type InfiniteMovingCardsProps<
